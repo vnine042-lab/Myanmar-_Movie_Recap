@@ -8,11 +8,14 @@ import android.net.Uri
 import android.widget.*
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.File
+import java.io.IOException
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
 
     private var videoUri: Uri? = null
+    private var recapFile: File? = null
     private lateinit var status: TextView
     private lateinit var backend: EditText
 
@@ -31,7 +34,7 @@ class MainActivity : Activity() {
 
         backend = EditText(this).apply {
             hint = "HTTPS Backend URL"
-            setText("https://high-est-latino-say.trycloudflare.com/process")
+            setText("https://url-budgets-pencil-deaf.trycloudflare.com/process")
         }
         layout.addView(backend)
 
@@ -47,10 +50,14 @@ class MainActivity : Activity() {
 
         layout.addView(Button(this).apply {
             text = "Upload လုပ်ရန်"
-            setOnClickListener { uploadVideo() }
+            setOnClickListener {
+                uploadVideo()
+            }
         })
 
-        status = TextView(this)
+        status = TextView(this).apply {
+            textSize = 16f
+        }
         layout.addView(status)
 
         setContentView(layout)
@@ -64,9 +71,37 @@ class MainActivity : Activity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode == 10 && resultCode == RESULT_OK) {
-            videoUri = data?.data
+        if (resultCode != RESULT_OK || data?.data == null) return
+
+        if (requestCode == 10) {
+            videoUri = data.data
             status.text = "ဗီဒီယိုရွေးပြီးပါပြီ"
+        }
+
+        if (requestCode == 20) {
+            val saveUri = data.data ?: return
+            val file = recapFile ?: return
+
+            status.text = "ဖုန်းထဲ သိမ်းနေပါတယ်..."
+
+            thread {
+                try {
+                    contentResolver.openOutputStream(saveUri)?.use { out ->
+                        file.inputStream().use { input ->
+                            input.copyTo(out)
+                        }
+                    } ?: throw IOException("ဖိုင်သိမ်းမရပါ")
+
+                    runOnUiThread {
+                        status.text = "Recap Video ကို ဖုန်းထဲ သိမ်းပြီးပါပြီ။"
+                    }
+
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        status.text = "သိမ်းမရပါ: ${e.message}"
+                    }
+                }
+            }
         }
     }
 
@@ -84,18 +119,23 @@ class MainActivity : Activity() {
             return
         }
 
-        status.text = "Upload လုပ်နေပါတယ်..."
+        status.text = "Video Upload လုပ်နေပါတယ်။ ခဏစောင့်ပါ..."
 
         thread {
+            var conn: HttpURLConnection? = null
+
             try {
                 val boundary = "----RecapBoundary123"
-                val conn = URL(endpoint).openConnection()
+
+                conn = URL(endpoint).openConnection()
                     as HttpURLConnection
 
                 conn.requestMethod = "POST"
                 conn.doOutput = true
-                conn.connectTimeout = 30000
-                conn.readTimeout = 30000
+                conn.connectTimeout = 60000
+
+                // Recap ကြာချိန်အတွက် အချိန်ကန့်သတ်မထားပါ
+                conn.readTimeout = 0
 
                 conn.setRequestProperty(
                     "Content-Type",
@@ -103,6 +143,7 @@ class MainActivity : Activity() {
                 )
 
                 conn.outputStream.use { out ->
+
                     out.write(
                         ("--$boundary\r\n" +
                         "Content-Disposition: form-data; name=\"video\"; filename=\"movie.mp4\"\r\n" +
@@ -111,35 +152,69 @@ class MainActivity : Activity() {
                     )
 
                     val input = contentResolver.openInputStream(uri)
-                        ?: throw Exception("Video ဖိုင်ဖတ်မရပါ")
+                        ?: throw IOException("Video ဖိုင်ဖတ်မရပါ")
 
                     input.use {
                         it.copyTo(out)
                     }
 
-                    out.write("\r\n--$boundary--\r\n".toByteArray())
+                    out.write(
+                        "\r\n--$boundary--\r\n".toByteArray()
+                    )
+                }
+
+                runOnUiThread {
+                    status.text = "Video ရောက်ပါပြီ။ Recap ထုတ်နေပါတယ်။"
                 }
 
                 val code = conn.responseCode
 
-                val responseStream =
-                    if (code in 200..299) conn.inputStream
-                    else conn.errorStream
+                if (code !in 200..299) {
+                    val error = conn.errorStream
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+                        ?: "Server Error"
 
-                val response = responseStream?.bufferedReader()?.use {
-                    it.readText()
-                } ?: ""
+                    throw IOException("Server Error $code: $error")
+                }
 
-                conn.disconnect()
+                val file = File(
+                    cacheDir,
+                    "Myanmar_Movie_Recap.mp4"
+                )
+
+                conn.inputStream.use { input ->
+                    file.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+
+                recapFile = file
 
                 runOnUiThread {
-                    status.text = "Server response: $code\n$response"
+                    status.text = "Recap ပြီးပါပြီ။ ဖုန်းထဲသိမ်းပါ။"
+
+                    val intent = Intent(
+                        Intent.ACTION_CREATE_DOCUMENT
+                    ).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "video/mp4"
+                        putExtra(
+                            Intent.EXTRA_TITLE,
+                            "Myanmar_Movie_Recap.mp4"
+                        )
+                    }
+
+                    startActivityForResult(intent, 20)
                 }
 
             } catch (e: Exception) {
                 runOnUiThread {
                     status.text = "Error: ${e.message}"
                 }
+
+            } finally {
+                conn?.disconnect()
             }
         }
     }
