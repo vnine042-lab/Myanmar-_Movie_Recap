@@ -34,7 +34,7 @@ class MainActivity : Activity() {
 
         backend = EditText(this).apply {
             hint = "HTTPS Backend URL"
-            setText("https://related-epic-easily-vitamins.trycloudflare.com/process")
+            setText("setText("https://programmer-americas-annotated-activities.trycloudflare.com/process")")
         }
         layout.addView(backend)
 
