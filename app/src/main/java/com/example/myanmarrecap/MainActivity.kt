@@ -1,4 +1,6 @@
 
+
+    
 package com.example.myanmarrecap
 
 import android.app.Activity
@@ -34,7 +36,7 @@ class MainActivity : Activity() {
 
         backend = EditText(this).apply {
             hint = "HTTPS Backend URL"
-            setText("setText("setText("https://euro-responsible-villa-shares.trycloudflare.com/process")")")
+            setText("https://euro-responsible-villa-shares.trycloudflare.com/process")
         }
         layout.addView(backend)
 
@@ -133,8 +135,6 @@ class MainActivity : Activity() {
                 conn.requestMethod = "POST"
                 conn.doOutput = true
                 conn.connectTimeout = 60000
-
-                // Recap ကြာချိန်အတွက် အချိန်ကန့်သတ်မထားပါ
                 conn.readTimeout = 0
 
                 conn.setRequestProperty(
@@ -143,7 +143,6 @@ class MainActivity : Activity() {
                 )
 
                 conn.outputStream.use { out ->
-
                     out.write(
                         ("--$boundary\r\n" +
                         "Content-Disposition: form-data; name=\"video\"; filename=\"movie.mp4\"\r\n" +
@@ -178,10 +177,7 @@ class MainActivity : Activity() {
                     throw IOException("Server Error $code: $error")
                 }
 
-                val file = File(
-                    cacheDir,
-                    "Myanmar_Movie_Recap.mp4"
-                )
+                val file = File(cacheDir, "Myanmar_Movie_Recap.mp4")
 
                 conn.inputStream.use { input ->
                     file.outputStream().use { output ->
@@ -194,9 +190,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     status.text = "Recap ပြီးပါပြီ။ ဖုန်းထဲသိမ်းပါ။"
 
-                    val intent = Intent(
-                        Intent.ACTION_CREATE_DOCUMENT
-                    ).apply {
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "video/mp4"
                         putExtra(
@@ -219,3 +213,6 @@ class MainActivity : Activity() {
         }
     }
 }
+
+    
+            
